@@ -289,6 +289,17 @@ function svuotaEmailInviate() {
     return $result;
 }
 
+// Funzione per eliminare le email più vecchie di un certo numero di giorni
+function eliminaEmailVecchie($giorni) {
+    $mysqli = connectDB();
+    $sql = "DELETE FROM emails WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)";
+    $stmt = $mysqli->prepare($sql);
+    $stmt->bind_param("i", $giorni);
+    $result = $stmt->execute();
+    $mysqli->close();
+    return $result;
+}
+
 // Funzione per inviare email
 function inviaEmail($mittente, $nomeVisualizzato, $destinatari, $oggetto, $html, $footerId) {
     global $smtp_host, $smtp_port, $smtp_username, $smtp_password, $smtp_security;
@@ -582,6 +593,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST["svuota_email"])) {
     exit();
 }
 
+// Gestione per eliminare le email più vecchie di 60 giorni
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST["elimina_email_vecchie"])) {
+    if (verifyCSRFToken($_POST['csrf_token'])) {
+        if (eliminaEmailVecchie(60)) {
+            $_SESSION['message'] = "Le email più vecchie di 60 giorni sono state eliminate con successo!";
+            $_SESSION['messageType'] = 'success';
+        } else {
+            $_SESSION['message'] = "Errore durante l'eliminazione delle email vecchie.";
+            $_SESSION['messageType'] = 'error';
+        }
+    } else {
+        $_SESSION['message'] = "Token CSRF non valido";
+        $_SESSION['messageType'] = 'error';
+    }
+    header('Location: ' . $_SERVER['PHP_SELF']);
+    exit();
+}
+
 $footers = getFooters();
 // Gestione del form per l'invio email
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST["submit_email"])) {
@@ -662,6 +691,20 @@ $totalEmails = getEmailCount();
 $totalPages = ceil($totalEmails / $emailsPerPage);
 
 $emails = getSentEmails($emailsPerPage, $offset);
+
+// Funzione per contare le email più vecchie di X giorni
+function getOldEmailsCount($giorni) {
+    $mysqli = connectDB();
+    $sql = "SELECT COUNT(*) as count FROM emails WHERE created_at < DATE_SUB(NOW(), INTERVAL ? DAY)";
+    $stmt = $mysqli->prepare($sql);
+    $stmt->bind_param("i", $giorni);
+    $stmt->execute();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
+    $mysqli->close();
+    return $row['count'] ?? 0;
+}
+$oldEmailsCount = getOldEmailsCount(60);
 
 debug_log("Script completato");
 ?>
@@ -887,10 +930,16 @@ debug_log("Script completato");
                             </div>
                         </div>
                         <div class="mt-6 border-t pt-4 text-right">
-                            <form method="post" class="inline">
+                            <form method="post" class="inline-flex items-center space-x-2">
+                                <span class="text-sm text-gray-500 mr-2">Email più vecchie di 60gg: <strong><?php echo $oldEmailsCount; ?></strong></span>
                                 <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
+                                
                                 <button type="submit" name="svuota_email" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500" onclick="return confirm('Sei sicuro di voler eliminare TUTTE le email inviate? Questa azione è irreversibile.');">
-                                    Svuota Lista Email
+                                    Svuota Intera Lista
+                                </button>
+
+                                <button type="submit" name="elimina_email_vecchie" class="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500" onclick="return confirm('Sei sicuro di voler eliminare le email più vecchie di 60 giorni? Questa azione è irreversibile.');">
+                                    Elimina Vecchie (>60gg)
                                 </button>
                             </form>
                         </div>

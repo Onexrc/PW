@@ -1,0 +1,5 @@
+PHPMailer/
+debug.log
+error.log
+check_schema.php
+update_db.php
