@@ -1,0 +1,5 @@
+CREATE TABLE email_footer (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    html_content TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
